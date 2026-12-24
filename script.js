@@ -11,7 +11,7 @@ $("demo").hidden = !isDemo;
 
 /* ---------- Lưu trữ ---------- */
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
-const save = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* trình duyệt chặn lưu trữ */ } };
 // Phiên của máy này: mã + khóa phiên, để tải lại trang vẫn tiếp tục đúng lượt.
 let session = load("ddv_session", null);
 
@@ -22,7 +22,7 @@ async function api(action) {
   if (isDemo) return demoApi(action, session);
   try {
     // Không đặt Content-Type JSON: Apps Script không trả lời được yêu cầu CORS preflight.
-    const res = await fetch(CONFIG.API_URL, { method: "POST", body: JSON.stringify({ action, ...session }) });
+    const res = await fetch(CONFIG.API_URL, { method: "POST", body: JSON.stringify({ action, ...session }), signal: AbortSignal.timeout(45000) });
     return await res.json();
   } catch {
     return { ok: false, error: "NETWORK", message: "Không kết nối được hệ thống. Bạn kiểm tra mạng rồi thử lại nhé." };
@@ -59,7 +59,8 @@ function show(state) {
   $("ready").hidden = state !== "ready";
   $("result").hidden = state !== "result";
   $("spin").disabled = state !== "ready";
-  document.body.classList.toggle("is-ready", state === "ready");
+  $("exit").hidden = CONFIG.MOT_MAY_MOT_LUOT;
+  document.body.dataset.state = state;
   $("who").textContent = $("winner").textContent = who;
 }
 const say = (text = "") => { $("msg").textContent = text; };
@@ -160,57 +161,61 @@ function landOn(color) { // giảm tốc và dừng đúng ô
 
 $("spin").addEventListener("click", async () => {
   $("spin").disabled = true;
-  document.body.classList.remove("is-ready");
   document.body.classList.add("spinning");
   say();
   if (!reduced) cruise();
   const r = await api("spin");
   if (r.ok) {
-    if (reduced) setAngle(-COLORS[r.color].angle); else await landOn(r.color);
+    if (reduced) setAngle(-COLORS[r.color].angle);
+    else {
+      await landOn(r.color);
+      await new Promise((done) => setTimeout(done, 1200)); // để người chơi nhìn ô trúng trước khi thẻ kết quả hiện
+    }
+    document.body.classList.remove("spinning");
     showResult(r.color);
     burst();
     $("result").focus({ preventScroll: true });
     $("result").scrollIntoView({ block: "center", behavior: reduced ? "auto" : "smooth" });
   } else {
     cancelAnimationFrame(frame);
+    document.body.classList.remove("spinning");
     setAngle(0);
     say(r.message);
     show(r.error === "LOCKED" || r.error === "NOT_FOUND" ? "login" : "ready");
     $("msg").scrollIntoView({ block: "center" });
   }
-  document.body.classList.remove("spinning");
 });
 
 /* ---------- Đèn trên vành ---------- */
 for (let i = 0; i < 24; i++) {
   const b = document.createElement("i");
   const a = (i / 24) * 2 * Math.PI;
-  b.style.left = 50 + 47 * Math.sin(a) + "%";
-  b.style.top = 50 - 47 * Math.cos(a) + "%";
+  b.style.left = 50 + 46 * Math.sin(a) + "%";
+  b.style.top = 50 - 46 * Math.cos(a) + "%";
   $("bulbs").append(b);
 }
 
-/* ---------- Tuyết rơi ---------- */
-const ctx = $("snow").getContext("2d");
-let W, H, flakes = [];
-const resize = () => { W = $("snow").width = innerWidth; H = $("snow").height = innerHeight; };
+/* ---------- Cánh mai, cánh đào rơi ---------- */
+const ctx = $("petals").getContext("2d");
+let W, H, petals = [];
+const resize = () => { W = $("petals").width = innerWidth; H = $("petals").height = innerHeight; };
 addEventListener("resize", resize);
 resize();
-const flake = (extra) => ({
+const petal = (extra) => ({
   x: Math.random() * W, y: extra ? -Math.random() * H * 0.6 : Math.random() * H,
-  r: 1 + Math.random() * (extra ? 4 : 2.5), v: (extra ? 3 : 0.4) + Math.random() * (extra ? 4 : 0.9),
-  s: Math.random() * 6, c: extra && Math.random() < 0.6 ? "#ffd977" : "#fff", extra,
+  r: 4 + Math.random() * 5, v: (extra ? 3 : 0.5) + Math.random() * (extra ? 4 : 0.9),
+  s: Math.random() * 6, c: ["#ffd92e", "#ffe98a", "#ff9dbd"][Math.floor(Math.random() * 3)], extra,
 });
-function burst() { if (!reduced) for (let i = 0; i < 220; i++) flakes.push(flake(true)); }
+function burst() { if (!reduced) for (let i = 0; i < 200; i++) petals.push(petal(true)); }
 if (!reduced) {
-  flakes = Array.from({ length: 80 }, () => flake(false));
+  petals = Array.from({ length: 32 }, () => petal(false));
   const draw = () => {
     ctx.clearRect(0, 0, W, H);
-    flakes = flakes.filter((f) => {
-      f.y += f.v; f.x += Math.sin(f.s += 0.015) * 0.5;
-      if (f.y > H + 5) { if (f.extra) return false; f.y = -5; f.x = Math.random() * W; }
-      ctx.globalAlpha = f.extra ? 0.95 : 0.65; ctx.fillStyle = f.c;
-      ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 7); ctx.fill();
+    petals = petals.filter((p) => {
+      p.y += p.v; p.x += Math.sin(p.s += 0.02) * 0.8;
+      if (p.y > H + 10) { if (p.extra) return false; p.y = -10; p.x = Math.random() * W; }
+      ctx.fillStyle = p.c;
+      ctx.beginPath(); ctx.ellipse(p.x, p.y, p.r, p.r * 0.55, p.s, 0, 7); ctx.fill();
       return true;
     });
     requestAnimationFrame(draw);

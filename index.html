@@ -3,76 +3,71 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Vòng quay may mắn - Giáng sinh DDV</title>
+<title>Vòng quay may mắn - Quà Tết 2027 Di Động Việt</title>
+<meta name="description" content="Di Động Việt gửi tặng bạn món quà Tết 2027. Mỗi người một lượt quay.">
 <link rel="icon" type="image/png" href="icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700&family=Pacifico&family=Paytone+One&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700;800&family=Paytone+One&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <div class="decor" aria-hidden="true">
-  <img class="pine tl" src="pine.svg" alt=""><img class="pine tr" src="pine.svg" alt="">
-  <img class="pine bl" src="pine.svg" alt=""><img class="pine br" src="pine.svg" alt="">
-  <img class="flake f1" src="flake.svg" alt=""><img class="flake f2" src="flake.svg" alt=""><img class="flake f3" src="flake.svg" alt="">
+  <img class="fw w1" src="phao-hoa.svg" alt=""><img class="fw w2" src="phao-hoa.svg" alt=""><img class="fw w3" src="phao-hoa.svg" alt=""><img class="fw w4" src="phao-hoa.svg" alt="">
+  <img class="den d1" src="long-den.svg" alt=""><img class="den d2" src="long-den.svg" alt="">
+  <img class="hoa h1" src="mai.svg" alt=""><img class="hoa h2" src="dao.svg" alt="">
+  <div class="may"></div>
+  <img class="qua q1" src="qua-tet.svg" alt=""><img class="qua q2" src="qua-tet.svg" alt="">
 </div>
-<canvas id="snow" aria-hidden="true"></canvas>
+<canvas id="petals" aria-hidden="true"></canvas>
 <p id="demo" class="demo" hidden>Bản chạy thử: kết quả chỉ lưu trên trình duyệt này</p>
 
-<header>
-  <img src="logo-ngang.png" width="424" height="79" alt="Di Động Việt">
-  <svg viewBox="0 0 1200 40" preserveAspectRatio="none" aria-hidden="true"><path fill="#fff" d="M0 0H1200V14C1150 34 1110 36 1060 20S960 4 900 22 790 40 720 22 610 2 540 18 430 40 350 24 230 6 160 24 50 36 0 16Z"/></svg>
-</header>
-
 <main>
-  <section class="info">
-    <h1>Vòng quay may mắn</h1>
-    <p class="sub">🎁 Giáng sinh vui vẻ</p>
+  <img class="logo" src="logo-ngang.png" width="424" height="79" alt="Di Động Việt">
+  <p class="top">Quà Tết 2027</p>
+  <h1>Vòng quay may mắn</h1>
+  <p class="sub">Di Động Việt gửi tặng tới mọi người</p>
 
-    <div class="panel">
+  <div class="board">
+    <section class="wheelbox" aria-label="Vòng quay">
+      <div class="rim">
+        <svg id="wheel" viewBox="-100 -100 200 200" role="img" aria-label="Vòng quay ba ô: đen, trắng, xanh mint">
+          <!-- mỗi ô 120 độ, ô đen nằm trên cùng -->
+          <g><path fill="#15181a" d="M0 0L-86.603 -50A100 100 0 0 1 86.603 -50Z"/><text y="-62" fill="#fff">ĐEN</text></g>
+          <g transform="rotate(120)"><path fill="#fff" d="M0 0L-86.603 -50A100 100 0 0 1 86.603 -50Z"/><text y="-62" fill="#15181a">TRẮNG</text></g>
+          <g transform="rotate(240)"><path fill="#7fe3c4" d="M0 0L-86.603 -50A100 100 0 0 1 86.603 -50Z"/><text y="-62" fill="#0d3b2e">XANH MINT</text></g>
+          <path stroke="#f7c537" stroke-width="1.6" d="M0 0L-86.603 -50M0 0L86.603 -50M0 0V100"/>
+        </svg>
+        <div id="bulbs" aria-hidden="true"></div>
+      </div>
+      <div class="pointer" aria-hidden="true"></div>
+      <button id="spin" type="button" disabled>QUAY</button>
+    </section>
+
+    <section class="panel" aria-label="Lượt quay của bạn">
       <form id="login" novalidate>
+        <p class="wish">Món quà Tết chứa đựng những hoài bão và mong muốn, để mỗi món quà đều có ích trong cuộc sống của bạn.</p>
         <label for="code">Mã số nhân viên</label>
         <div class="row">
           <input id="code" name="code" maxlength="5" inputmode="numeric" autocomplete="off" spellcheck="false" aria-describedby="hint msg">
           <button type="submit">Đăng nhập</button>
         </div>
-        <p id="hint" class="hint">Mỗi mã chỉ đăng nhập và quay được một lần. Bạn kiểm tra kỹ mã trước khi bấm.</p>
+        <p id="hint" class="hint">Mỗi người chỉ được vào quay một lần. Bạn kiểm tra kỹ mã trước khi bấm.</p>
       </form>
 
-      <div id="ready" hidden>
-        <p class="hello">Chào <strong id="who"></strong>!</p>
-        <p>Bạn có một lượt quay. Bấm nút <strong>QUAY</strong> ở giữa vòng để bắt đầu.</p>
-      </div>
+      <p id="ready" hidden>Chào <strong id="who"></strong>! Bấm <strong>QUAY</strong> để bắt đầu.</p>
 
       <div id="result" tabindex="-1" hidden>
         <p>Chúc mừng <strong id="winner"></strong>! Bạn quay vào ô</p>
         <p class="prize"><i id="swatch"></i><span id="prize"></span></p>
         <p>Hệ thống đã tự lưu kết quả, chỉ cần đợi nhận quà thôi!</p>
-        <button id="exit" class="link" type="button">Đăng nhập mã khác</button>
+        <p class="wish">Di Động Việt chúc bạn năm mới 2027 đạt được mọi hoài bão và mong muốn.</p>
+        <button id="exit" class="link" type="button" hidden>Đăng nhập mã khác</button>
       </div>
 
       <p id="msg" class="msg" role="alert"></p>
-    </div>
-  </section>
-
-  <section class="stage" aria-label="Vòng quay">
-    <div class="ornament">
-      <div class="cap" aria-hidden="true"></div>
-      <div class="rim">
-        <svg id="wheel" viewBox="-100 -100 200 200" role="img" aria-label="Vòng quay ba ô: đen, trắng, xanh mint">
-          <!-- mỗi ô 120 độ, ô đen nằm trên cùng -->
-          <g><path fill="#15181a" d="M0 0L-86.603 -50A100 100 0 0 1 86.603 -50Z"/><text y="-58" fill="#fff">ĐEN</text></g>
-          <g transform="rotate(120)"><path fill="#fff" d="M0 0L-86.603 -50A100 100 0 0 1 86.603 -50Z"/><text y="-58" fill="#15181a">TRẮNG</text></g>
-          <g transform="rotate(240)"><path fill="#7fe3c4" d="M0 0L-86.603 -50A100 100 0 0 1 86.603 -50Z"/><text y="-58" fill="#0d3b2e">XANH MINT</text></g>
-        </svg>
-        <div id="bulbs" aria-hidden="true"></div>
-      </div>
-      <div class="pointer" aria-hidden="true"></div>
-      <img class="gifts" src="gifts.svg" alt="">
-      <img class="santa" src="santa.svg" alt="">
-      <button id="spin" type="button" disabled>QUAY</button>
-    </div>
-  </section>
+    </section>
+  </div>
 </main>
 
 <script src="config.js"></script>
