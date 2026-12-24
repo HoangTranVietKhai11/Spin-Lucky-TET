@@ -35,8 +35,8 @@ h1 {
 }
 .sub { font-weight: 700; font-size: clamp(14px, 1.4vw, 17px); }
 
-.board { position: relative; width: var(--size); margin: 18px 0 76px; }
-.wheelbox { position: relative; aspect-ratio: 1; }
+.board { position: relative; display: flex; flex-direction: column; align-items: center; width: var(--size); margin: 18px 0 24px; }
+.wheelbox { position: relative; width: 100%; aspect-ratio: 1; }
 .rim {
   position: absolute; inset: 0; padding: 7.5%; border-radius: 50%;
   background: radial-gradient(circle, transparent 0 60.4%, var(--gold) 60.4% 61.6%, #b20c16 61.6% 68.6%, var(--gold) 68.6%);
@@ -59,12 +59,12 @@ h1 {
 [data-state="ready"] #spin:enabled { animation: pulse 1.4s ease-in-out infinite; }
 @keyframes pulse { 50% { box-shadow: 0 0 0 14px #f7c53788; } }
 
-/* Thẻ đăng nhập và kết quả nằm giữa vòng; lúc chờ quay thì thu gọn xuống dưới vòng */
+/* Thẻ đăng nhập và kết quả: nằm trên vòng quay ở màn hình hẹp, bên phải vòng ở màn hình rộng */
 .panel {
-  position: absolute; z-index: 2; left: 50%; top: 53%; width: min(92vw, 450px); padding: 20px 22px; transform: translate(-50%, -50%);
-  text-align: left; color: var(--ink); background: #fffdf5; border: 3px solid var(--gold); border-radius: 18px; box-shadow: 0 14px 44px #3a0106b3;
+  order: -1; width: min(92vw, 450px); margin-bottom: 26px; padding: 18px 20px;
+  text-align: left; color: var(--ink); background: #fffdf5; border: 3px solid var(--gold); border-radius: 18px; box-shadow: 0 10px 30px #3a010699;
 }
-[data-state="ready"] .panel { top: calc(100% + 14px); padding: 10px 18px; transform: translateX(-50%); text-align: center; border-radius: 14px; }
+[data-state="ready"] .panel { padding: 10px 18px; text-align: center; }
 .spinning .panel { visibility: hidden; }
 .wish { color: var(--red-deep); font-weight: 600; font-size: 15px; }
 label { display: block; margin: 12px 0 6px; font-weight: 700; }
@@ -87,5 +87,12 @@ input { flex: 1; min-width: 0; height: 50px; padding: 0 14px; font: 700 20px "Be
   .den { width: 46px; } .d1 { left: 3%; top: 60px; } .d2 { right: 3%; top: 60px; }
   .logo { width: 160px; padding: 7px 14px; }
   .w3, .w4 { display: none; }
+}
+@media (min-width: 1100px) {
+  :root { --size: min(100vw - 740px, 580px, max(340px, 100vh - 290px)); }
+  .panel, [data-state="ready"] .panel {
+    position: absolute; left: calc(100% + 36px); top: 50%; width: min(410px, 50vw - var(--size) / 2 - 60px);
+    margin: 0; padding: 20px 22px; text-align: left; transform: translateY(-50%);
+  }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; } #petals { display: none; } }
