@@ -12,7 +12,9 @@ $("demo").hidden = !isDemo;
 /* ---------- Lưu trữ ---------- */
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* trình duyệt chặn lưu trữ */ } };
+const drop = (k) => { try { localStorage.removeItem(k); } catch { /* trình duyệt chặn lưu trữ */ } };
 // Phiên của máy này: mã + khóa phiên, để tải lại trang vẫn tiếp tục đúng lượt.
+// ok = máy chủ đã nhận mã này, nên máy không được đổi sang mã khác.
 let session = load("ddv_session", null);
 
 const newToken = () =>
@@ -20,12 +22,16 @@ const newToken = () =>
 
 async function api(action) {
   if (isDemo) return demoApi(action, session);
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), 45000);
   try {
     // Không đặt Content-Type JSON: Apps Script không trả lời được yêu cầu CORS preflight.
-    const res = await fetch(CONFIG.API_URL, { method: "POST", body: JSON.stringify({ action, ...session }), signal: AbortSignal.timeout(45000) });
+    const res = await fetch(CONFIG.API_URL, { method: "POST", body: JSON.stringify({ action, code: session.code, token: session.token }), signal: abort.signal });
     return await res.json();
   } catch {
     return { ok: false, error: "NETWORK", message: "Không kết nối được hệ thống. Bạn kiểm tra mạng rồi thử lại nhé." };
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -36,7 +42,8 @@ async function demoApi(action, { code, token }) {
   const row = db[code];
   if (row && row.token !== token)
     return { ok: false, error: "LOCKED", message: "Mã này đã được sử dụng. Mỗi nhân viên chỉ được quay một lần." };
-  if (action === "login") {
+  if (action === "resume" && !row) return { ok: false, error: "NOT_FOUND", message: "Mã đã được mở khóa. Bạn nhập lại mã để vào quay nhé." };
+  if (action !== "spin") {
     if (!row) { db[code] = { token, color: null }; save("ddv_demo", db); }
     return { ok: true, code, name: "", color: row?.color ?? null };
   }
@@ -71,19 +78,28 @@ function showResult(color) {
   show("result");
 }
 
-async function login() {
+function forget() {
+  if (load("ddv_session", null)?.token === session?.token) drop("ddv_session");
+  session = null;
+}
+
+async function login(action) {
   const btn = $("login").querySelector("button");
   btn.disabled = true;
   btn.textContent = "Đang kiểm tra";
-  const r = await api("login");
+  let r = await api(action);
+  // Bản Apps Script cũ chưa có lệnh "resume".
+  if (action === "resume" && r.error === "INVALID") r = await api("login");
   btn.disabled = false;
   btn.textContent = "Đăng nhập";
   if (!r.ok) {
-    if (["LOCKED", "NOT_FOUND", "INVALID"].includes(r.error)) { session = null; localStorage.removeItem("ddv_session"); }
+    if (["LOCKED", "NOT_FOUND", "INVALID"].includes(r.error)) forget();
     say(r.message);
     return;
   }
   say();
+  session.ok = true;
+  save("ddv_session", session);
   who = r.name || r.code;
   if (r.color) { setAngle(-COLORS[r.color].angle); showResult(r.color); return; }
   show("ready");
@@ -115,15 +131,17 @@ $("login").addEventListener("submit", (e) => {
     return;
   }
   confirming = "";
+  // Đọc lại vì tab khác có thể vừa đăng nhập. Máy đã có lượt thì tiếp tục lượt đó, không nhận mã mới.
+  session = load("ddv_session", session);
+  if (session?.ok) { $("code").value = session.code; login("resume"); return; }
   // Lưu khóa phiên trước khi gửi: nếu rớt mạng giữa chừng, thử lại vẫn nhận đúng lượt.
   if (session?.code !== code) session = { code, token: newToken() };
   save("ddv_session", session);
-  login();
+  login("login");
 });
 
 $("exit").addEventListener("click", () => {
-  session = null;
-  localStorage.removeItem("ddv_session");
+  forget();
   $("code").value = "";
   say();
   show("login");
@@ -181,7 +199,9 @@ $("spin").addEventListener("click", async () => {
     document.body.classList.remove("spinning");
     setAngle(0);
     say(r.message);
-    show(r.error === "LOCKED" || r.error === "NOT_FOUND" ? "login" : "ready");
+    const lost = r.error === "LOCKED" || r.error === "NOT_FOUND";
+    if (lost) forget();
+    show(lost ? "login" : "ready");
     $("msg").scrollIntoView({ block: "center" });
   }
 });
@@ -224,4 +244,4 @@ if (!reduced) {
 }
 
 show("login");
-if (session) { $("code").value = session.code; login(); } // tiếp tục lượt đang dở
+if (session) { $("code").value = session.code; login(session.ok ? "resume" : "login"); } // tiếp tục lượt đang dở

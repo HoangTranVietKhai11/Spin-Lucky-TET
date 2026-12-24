@@ -58,7 +58,10 @@ function xuLy_(req) {
     return loi_('LOCKED', 'Mã này đã được sử dụng. Mỗi nhân viên chỉ được quay một lần.');
   }
 
-  if (req.action === 'login') {
+  // Tải lại trang: chỉ tiếp tục lượt đang có, không tự khóa lại mã vừa được mở khóa.
+  if (req.action === 'resume' && !row) return loi_('NOT_FOUND', 'Mã đã được mở khóa. Bạn nhập lại mã để vào quay nhé.');
+
+  if (req.action === 'login' || req.action === 'resume') {
     if (row) return { ok: true, code: ma, name: row[1], color: maMau_(row[3]) };
     ghi_(sh, rows.length + 2, 1, [ma, '', gio_(), '', '', token]); // khóa mã ngay khi đăng nhập
     return { ok: true, code: ma, name: '', color: null };
