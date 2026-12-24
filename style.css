@@ -14,13 +14,16 @@ body {
   position: relative; z-index: 2; margin: 0; padding: 6px 16px; text-align: center;
   font-size: 14px; background: var(--gold); color: var(--ink);
 }
+/* Lớp tuyết phủ mép trên, làm nền trắng cho logo */
+header { position: relative; z-index: 1; padding: 16px max(32px, calc((100% - 1180px) / 2 + 32px)) 6px; background: #fff; }
+header img { display: block; width: 215px; height: auto; }
+header svg { position: absolute; left: 0; top: calc(100% - 1px); width: 100%; height: 34px; }
 main {
-  position: relative; max-width: 1180px; min-height: 100vh; margin: auto; padding: 0 32px;
+  position: relative; max-width: 1180px; min-height: calc(100vh - 80px); margin: auto; padding: 0 32px;
   display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 56px; align-items: center;
 }
 h1, #spin, .prize, #wheel text { font-family: "Paytone One", "Segoe UI", sans-serif; font-weight: 400; }
 p { margin: 0; }
-.logo { display: block; width: 120px; height: 120px; margin-bottom: 12px; border-radius: 50%; }
 h1 { margin: 4px 0 8px; font-size: clamp(38px, 5.2vw, 66px); line-height: 1.15; text-wrap: balance; }
 .sub { font-size: 21px; }
 
@@ -49,7 +52,7 @@ input {
 
 /* Vòng quay là một quả châu treo từ mép trên màn hình */
 .stage { align-self: stretch; display: flex; align-items: center; justify-content: center; overflow: hidden; }
-.ornament { position: relative; width: min(100%, 540px, 74vh); aspect-ratio: 1; margin: 70px 0 32px; }
+.ornament { position: relative; width: min(100%, 540px, 68vh); aspect-ratio: 1; margin: 70px 0 32px; }
 .cap {
   position: absolute; left: 50%; top: -34px; width: 74px; height: 42px; transform: translateX(-50%);
   border-radius: 8px 8px 0 0; background: repeating-linear-gradient(90deg, var(--gold) 0 9px, var(--gold-dark) 9px 12px);
@@ -82,8 +85,9 @@ input {
 @keyframes pulse { 50% { box-shadow: 0 0 0 14px #e9b94966; } }
 
 @media (max-width: 820px) {
-  main { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 24px 18px 0; align-content: start; }
-  .logo { width: 88px; height: 88px; }
+  main { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 48px 18px 0; align-content: start; }
+  header { padding: 14px 18px 4px; }
+  header img { width: 180px; }
   .panel { margin-top: 20px; padding: 18px; }
   .ornament { width: min(100%, 460px); }
 }
