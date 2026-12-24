@@ -199,7 +199,7 @@ resize();
 const flake = (extra) => ({
   x: Math.random() * W, y: extra ? -Math.random() * H * 0.6 : Math.random() * H,
   r: 1 + Math.random() * (extra ? 4 : 2.5), v: (extra ? 3 : 0.4) + Math.random() * (extra ? 4 : 0.9),
-  s: Math.random() * 6, c: extra && Math.random() < 0.5 ? "#7fe3c4" : "#fff", extra,
+  s: Math.random() * 6, c: extra && Math.random() < 0.6 ? "#ffd977" : "#fff", extra,
 });
 function burst() { if (!reduced) for (let i = 0; i < 220; i++) flakes.push(flake(true)); }
 if (!reduced) {

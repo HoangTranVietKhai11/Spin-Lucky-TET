@@ -7,25 +7,38 @@
 body {
   margin: 0; min-height: 100vh; color: #fff; line-height: 1.55;
   font-family: "Be Vietnam Pro", "Segoe UI", system-ui, sans-serif;
-  background: radial-gradient(circle at 70% 45%, var(--red), var(--red-deep) 85%) fixed;
+  background: radial-gradient(circle at 60% 40%, #ee1c25, #cf0d18 50%, #97040d) fixed;
 }
 #snow { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .demo {
   position: relative; z-index: 2; margin: 0; padding: 6px 16px; text-align: center;
   font-size: 14px; background: var(--gold); color: var(--ink);
 }
+/* Trang trí quanh màn hình */
+.decor { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+.decor::before { content: ""; position: absolute; inset: 0 18px 18px; border: 3px solid #f3cf7a; }
+.pine { position: absolute; width: clamp(110px, 17vw, 230px); }
+.tl { left: 0; top: 76px; } .tr { right: 0; top: 76px; transform: scaleX(-1); }
+.bl { left: 0; bottom: 0; transform: scaleY(-1); } .br { right: 0; bottom: 0; transform: scale(-1); }
+.flake { position: absolute; width: 44px; }
+.f1 { left: 43%; top: 21%; } .f2 { left: 5%; top: 56%; width: 34px; } .f3 { right: 3.5%; top: 50%; width: 52px; }
+
 /* Lớp tuyết phủ mép trên, làm nền trắng cho logo */
 header { position: relative; z-index: 1; padding: 16px max(32px, calc((100% - 1180px) / 2 + 32px)) 6px; background: #fff; }
 header img { display: block; width: 215px; height: auto; }
 header svg { position: absolute; left: 0; top: calc(100% - 1px); width: 100%; height: 34px; }
 main {
   position: relative; max-width: 1180px; min-height: calc(100vh - 80px); margin: auto; padding: 0 32px;
-  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 56px; align-items: center;
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 84px; align-items: center;
 }
 h1, #spin, .prize, #wheel text { font-family: "Paytone One", "Segoe UI", sans-serif; font-weight: 400; }
 p { margin: 0; }
-h1 { margin: 4px 0 8px; font-size: clamp(38px, 5.2vw, 66px); line-height: 1.15; text-wrap: balance; }
-.sub { font-size: 21px; }
+h1 {
+  margin: 0; padding: 6px 8px 10px 0; font-family: "Pacifico", "Segoe Script", cursive; font-size: clamp(38px, 4.9vw, 64px);
+  line-height: 1.5; text-wrap: balance; color: transparent; filter: drop-shadow(0 3px 2px #7a030b99);
+  background: linear-gradient(#fffbe6, #ffe39a 55%, #f0b843); -webkit-background-clip: text; background-clip: text;
+}
+.sub { display: inline-block; padding: 8px 0; font-size: 22px; font-weight: 700; color: #ffeab5; border-block: 1px solid #f3cf7a; }
 
 .panel { margin-top: 32px; padding: 24px; border-radius: 16px; background: var(--paper); color: var(--ink); }
 label { display: block; margin-bottom: 8px; font-weight: 600; }
@@ -51,7 +64,7 @@ input {
 :focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
 
 /* Vòng quay là một quả châu treo từ mép trên màn hình */
-.stage { align-self: stretch; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.stage { align-self: stretch; display: flex; align-items: center; justify-content: center; clip-path: inset(0 -100px -100px); }
 .ornament { position: relative; width: min(100%, 540px, 68vh); aspect-ratio: 1; margin: 70px 0 32px; }
 .cap {
   position: absolute; left: 50%; top: -34px; width: 74px; height: 42px; transform: translateX(-50%);
@@ -72,9 +85,11 @@ input {
 .spinning #bulbs i:nth-child(even) { animation-delay: -.25s; }
 @keyframes blink { to { opacity: .25; } }
 .pointer {
-  position: absolute; left: 50%; top: 1%; width: 40px; height: 52px; transform: translateX(-50%);
-  background: var(--red); clip-path: polygon(0 0, 100% 0, 50% 100%);
+  position: absolute; z-index: 1; left: 50%; top: -1%; width: 40px; height: 52px; transform: translateX(-50%);
+  background: linear-gradient(#fff0b8, #c98a18); clip-path: polygon(0 0, 100% 0, 50% 100%);
 }
+.santa { position: absolute; left: -17%; bottom: -9%; width: 40%; pointer-events: none; }
+.gifts { position: absolute; right: -4%; bottom: -5%; width: 34%; pointer-events: none; }
 #spin {
   position: absolute; left: 50%; top: 50%; width: 25%; aspect-ratio: 1; transform: translate(-50%, -50%);
   font-size: clamp(17px, 2.4vw, 28px); color: #fff; background: var(--red);
@@ -89,7 +104,9 @@ input {
   header { padding: 14px 18px 4px; }
   header img { width: 180px; }
   .panel { margin-top: 20px; padding: 18px; }
-  .ornament { width: min(100%, 460px); }
+  .ornament { width: min(90%, 460px); margin-bottom: 60px; }
+  .bl, .br, .tl, .flake { display: none; } .tr { top: 60px; } .santa { left: -8%; width: 34%; }
+  .decor::before { inset: 0 6px 6px; border-width: 2px; }
 }
 @media (max-width: 400px) { .row { flex-direction: column; } input { flex: none; } }
 @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; } #snow { display: none; } }
