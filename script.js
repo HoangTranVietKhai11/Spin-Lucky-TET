@@ -1,0 +1,222 @@
+"use strict";
+const $ = (id) => document.getElementById(id);
+const COLORS = {
+  den:   { name: "Đen",       hex: "#15181a", angle: 0 },
+  trang: { name: "Trắng",     hex: "#ffffff", angle: 120 },
+  mint:  { name: "Xanh mint", hex: "#7fe3c4", angle: 240 },
+};
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const isDemo = !CONFIG.API_URL;
+$("demo").hidden = !isDemo;
+
+/* ---------- Lưu trữ ---------- */
+const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const save = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+// Phiên của máy này: mã + khóa phiên, để tải lại trang vẫn tiếp tục đúng lượt.
+let session = load("ddv_session", null);
+
+const newToken = () =>
+  [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join("");
+
+async function api(action) {
+  if (isDemo) return demoApi(action, session);
+  try {
+    // Không đặt Content-Type JSON: Apps Script không trả lời được yêu cầu CORS preflight.
+    const res = await fetch(CONFIG.API_URL, { method: "POST", body: JSON.stringify({ action, ...session }) });
+    return await res.json();
+  } catch {
+    return { ok: false, error: "NETWORK", message: "Không kết nối được hệ thống. Bạn kiểm tra mạng rồi thử lại nhé." };
+  }
+}
+
+/* ---------- Bản chạy thử (không cần máy chủ) ---------- */
+async function demoApi(action, { code, token }) {
+  await new Promise((r) => setTimeout(r, 400));
+  const db = load("ddv_demo", {});
+  const row = db[code];
+  if (row && row.token !== token)
+    return { ok: false, error: "LOCKED", message: "Mã này đã được sử dụng. Mỗi nhân viên chỉ được quay một lần." };
+  if (action === "login") {
+    if (!row) { db[code] = { token, color: null }; save("ddv_demo", db); }
+    return { ok: true, code, name: "", color: row?.color ?? null };
+  }
+  if (!row) return { ok: false, error: "NOT_FOUND", message: "Bạn cần đăng nhập trước khi quay." };
+  if (!row.color) {
+    const left = { ...CONFIG.DEMO_SLOTS };
+    for (const r of Object.values(db)) if (r.color) left[r.color]--;
+    const pool = Object.keys(left).flatMap((c) => Array(Math.max(0, left[c])).fill(c));
+    if (!pool.length) return { ok: false, error: "EMPTY", message: "Đã hết slot. Bạn liên hệ ban tổ chức nhé." };
+    row.color = pool[Math.floor(Math.random() * pool.length)];
+    save("ddv_demo", db);
+  }
+  return { ok: true, color: row.color };
+}
+
+/* ---------- Giao diện ---------- */
+let who = "";
+function show(state) {
+  $("login").hidden = state !== "login";
+  $("ready").hidden = state !== "ready";
+  $("result").hidden = state !== "result";
+  $("spin").disabled = state !== "ready";
+  document.body.classList.toggle("is-ready", state === "ready");
+  $("who").textContent = $("winner").textContent = who;
+}
+const say = (text = "") => { $("msg").textContent = text; };
+
+function showResult(color) {
+  $("prize").textContent = COLORS[color].name;
+  $("swatch").style.background = COLORS[color].hex;
+  show("result");
+}
+
+async function login() {
+  const btn = $("login").querySelector("button");
+  btn.disabled = true;
+  btn.textContent = "Đang kiểm tra";
+  const r = await api("login");
+  btn.disabled = false;
+  btn.textContent = "Đăng nhập";
+  if (!r.ok) {
+    if (["LOCKED", "NOT_FOUND", "INVALID"].includes(r.error)) { session = null; localStorage.removeItem("ddv_session"); }
+    say(r.message);
+    return;
+  }
+  say();
+  who = r.name || r.code;
+  if (r.color) { setAngle(-COLORS[r.color].angle); showResult(r.color); return; }
+  show("ready");
+  $("spin").focus({ preventScroll: true });
+  $("spin").scrollIntoView({ block: "center", behavior: reduced ? "auto" : "smooth" });
+}
+
+let confirming = "";
+$("code").addEventListener("input", () => {
+  if (!confirming) return;
+  confirming = "";
+  say();
+  $("login").querySelector("button").textContent = "Đăng nhập";
+});
+
+$("login").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const code = $("code").value.trim().toUpperCase();
+  if (!/^\d{5}$/.test(code)) {
+    say(code ? "Mã nhân viên gồm đúng 5 chữ số, ví dụ 01234." : "Bạn nhập mã số nhân viên nhé.");
+    $("code").focus();
+    return;
+  }
+  // Hỏi lại một lần vì mã bị khóa ngay khi đăng nhập.
+  if (confirming !== code) {
+    confirming = code;
+    say(`Mã của bạn là ${code}? Nếu đúng, bấm xác nhận để vào quay.`);
+    $("login").querySelector("button").textContent = "Xác nhận";
+    return;
+  }
+  confirming = "";
+  // Lưu khóa phiên trước khi gửi: nếu rớt mạng giữa chừng, thử lại vẫn nhận đúng lượt.
+  if (session?.code !== code) session = { code, token: newToken() };
+  save("ddv_session", session);
+  login();
+});
+
+$("exit").addEventListener("click", () => {
+  session = null;
+  localStorage.removeItem("ddv_session");
+  $("code").value = "";
+  say();
+  show("login");
+  $("code").focus();
+});
+
+/* ---------- Quay ---------- */
+let angle = 0;
+function setAngle(a) { angle = a; $("wheel").style.transform = `rotate(${a}deg)`; }
+
+const SPEED = 0.72; // độ mỗi mili giây
+let frame = 0;
+function cruise() { // quay đều trong lúc chờ kết quả
+  let last = performance.now();
+  const step = (t) => { setAngle(angle + SPEED * Math.max(0, t - last)); last = t; frame = requestAnimationFrame(step); };
+  frame = requestAnimationFrame(step);
+}
+function landOn(color) { // giảm tốc và dừng đúng ô
+  cancelAnimationFrame(frame);
+  const from = angle;
+  const jitter = (Math.random() - 0.5) * 90; // ô rộng 120 độ, chừa mép để không dừng sát vạch
+  const target = -COLORS[color].angle + jitter;
+  const dist = 360 * 4 + ((((target - from) % 360) + 360) % 360);
+  const time = (3 * dist) / SPEED; // tốc độ đầu khớp với lúc quay đều
+  const start = performance.now();
+  return new Promise((done) => {
+    const step = (t) => {
+      const p = Math.min(1, Math.max(0, (t - start) / time));
+      setAngle(from + dist * (1 - (1 - p) ** 3));
+      p < 1 ? requestAnimationFrame(step) : done();
+    };
+    requestAnimationFrame(step);
+  });
+}
+
+$("spin").addEventListener("click", async () => {
+  $("spin").disabled = true;
+  document.body.classList.remove("is-ready");
+  document.body.classList.add("spinning");
+  say();
+  if (!reduced) cruise();
+  const r = await api("spin");
+  if (r.ok) {
+    if (reduced) setAngle(-COLORS[r.color].angle); else await landOn(r.color);
+    showResult(r.color);
+    burst();
+    $("result").focus({ preventScroll: true });
+    $("result").scrollIntoView({ block: "center", behavior: reduced ? "auto" : "smooth" });
+  } else {
+    cancelAnimationFrame(frame);
+    setAngle(0);
+    say(r.message);
+    show(r.error === "LOCKED" || r.error === "NOT_FOUND" ? "login" : "ready");
+    $("msg").scrollIntoView({ block: "center" });
+  }
+  document.body.classList.remove("spinning");
+});
+
+/* ---------- Đèn trên vành ---------- */
+for (let i = 0; i < 24; i++) {
+  const b = document.createElement("i");
+  const a = (i / 24) * 2 * Math.PI;
+  b.style.left = 50 + 47 * Math.sin(a) + "%";
+  b.style.top = 50 - 47 * Math.cos(a) + "%";
+  $("bulbs").append(b);
+}
+
+/* ---------- Tuyết rơi ---------- */
+const ctx = $("snow").getContext("2d");
+let W, H, flakes = [];
+const resize = () => { W = $("snow").width = innerWidth; H = $("snow").height = innerHeight; };
+addEventListener("resize", resize);
+resize();
+const flake = (extra) => ({
+  x: Math.random() * W, y: extra ? -Math.random() * H * 0.6 : Math.random() * H,
+  r: 1 + Math.random() * (extra ? 4 : 2.5), v: (extra ? 3 : 0.4) + Math.random() * (extra ? 4 : 0.9),
+  s: Math.random() * 6, c: extra && Math.random() < 0.5 ? "#7fe3c4" : "#fff", extra,
+});
+function burst() { if (!reduced) for (let i = 0; i < 220; i++) flakes.push(flake(true)); }
+if (!reduced) {
+  flakes = Array.from({ length: 80 }, () => flake(false));
+  const draw = () => {
+    ctx.clearRect(0, 0, W, H);
+    flakes = flakes.filter((f) => {
+      f.y += f.v; f.x += Math.sin(f.s += 0.015) * 0.5;
+      if (f.y > H + 5) { if (f.extra) return false; f.y = -5; f.x = Math.random() * W; }
+      ctx.globalAlpha = f.extra ? 0.95 : 0.65; ctx.fillStyle = f.c;
+      ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 7); ctx.fill();
+      return true;
+    });
+    requestAnimationFrame(draw);
+  };
+  draw();
+}
+
+show("login");
+if (session) { $("code").value = session.code; login(); } // tiếp tục lượt đang dở
