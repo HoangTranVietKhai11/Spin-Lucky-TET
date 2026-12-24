@@ -68,6 +68,7 @@ function show(state) {
   $("spin").disabled = state !== "ready";
   $("exit").hidden = CONFIG.MOT_MAY_MOT_LUOT;
   document.body.dataset.state = state;
+  if (state !== "result") $("wheel").classList.remove("done");
   $("who").textContent = $("winner").textContent = who;
 }
 const say = (text = "") => { $("msg").textContent = text; };
@@ -75,6 +76,8 @@ const say = (text = "") => { $("msg").textContent = text; };
 function showResult(color) {
   $("prize").textContent = COLORS[color].name;
   $("swatch").style.background = COLORS[color].hex;
+  for (const g of document.querySelectorAll("#wheel [data-color]")) g.classList.toggle("win", g.dataset.color === color);
+  $("wheel").classList.add("done");
   show("result");
 }
 
@@ -131,6 +134,7 @@ $("login").addEventListener("submit", (e) => {
     return;
   }
   confirming = "";
+  sound.start();
   // Đọc lại vì tab khác có thể vừa đăng nhập. Máy đã có lượt thì tiếp tục lượt đó, không nhận mã mới.
   session = load("ddv_session", session);
   if (session?.ok) { $("code").value = session.code; login("resume"); return; }
@@ -150,7 +154,15 @@ $("exit").addEventListener("click", () => {
 
 /* ---------- Quay ---------- */
 let angle = 0;
-function setAngle(a) { angle = a; $("wheel").style.transform = `rotate(${a}deg)`; }
+function setAngle(a) {
+  // Vòng có 24 chốt, cách nhau 15 độ: mỗi chốt đẩy kim lệch rồi kim bật về.
+  const peg = Math.floor((a + 7.5) / 15), spinning = document.body.classList.contains("spinning");
+  if (spinning && peg !== Math.floor((angle + 7.5) / 15)) sound.tick();
+  const near = (a + 7.5) / 15 - peg;
+  $("wheelbox").style.setProperty("--hit", spinning && near < 0.45 ? `${-16 * (1 - near / 0.45)}deg` : "0deg");
+  angle = a;
+  $("wheel").style.transform = `rotate(${a}deg)`;
+}
 
 const SPEED = 0.72; // độ mỗi mili giây
 let frame = 0;
@@ -178,6 +190,7 @@ function landOn(color) { // giảm tốc và dừng đúng ô
 }
 
 $("spin").addEventListener("click", async () => {
+  sound.start();
   $("spin").disabled = true;
   document.body.classList.add("spinning");
   say();
@@ -187,11 +200,13 @@ $("spin").addEventListener("click", async () => {
     if (reduced) setAngle(-COLORS[r.color].angle);
     else {
       await landOn(r.color);
+      $("wheelbox").style.setProperty("--hit", "0deg");
       await new Promise((done) => setTimeout(done, 1200)); // để người chơi nhìn ô trúng trước khi thẻ kết quả hiện
     }
     document.body.classList.remove("spinning");
     showResult(r.color);
-    burst();
+    fireworks();
+    sound.win();
     $("result").focus({ preventScroll: true });
     $("result").scrollIntoView({ block: "center", behavior: reduced ? "auto" : "smooth" });
   } else {
@@ -215,29 +230,46 @@ for (let i = 0; i < 24; i++) {
   $("bulbs").append(b);
 }
 
-/* ---------- Cánh mai, cánh đào rơi ---------- */
+/* ---------- Cánh mai, cánh đào rơi và pháo hoa ---------- */
 const ctx = $("petals").getContext("2d");
-let W, H, petals = [];
+let W, H, petals = [], sparks = [];
 const resize = () => { W = $("petals").width = innerWidth; H = $("petals").height = innerHeight; };
 addEventListener("resize", resize);
 resize();
-const petal = (extra) => ({
-  x: Math.random() * W, y: extra ? -Math.random() * H * 0.6 : Math.random() * H,
-  r: 4 + Math.random() * 5, v: (extra ? 3 : 0.5) + Math.random() * (extra ? 4 : 0.9),
-  s: Math.random() * 6, c: ["#ffd92e", "#ffe98a", "#ff9dbd"][Math.floor(Math.random() * 3)], extra,
+const petal = () => ({
+  x: Math.random() * W, y: Math.random() * H, r: 4 + Math.random() * 5, v: 0.5 + Math.random() * 0.9,
+  s: Math.random() * 6, c: ["#ffd92e", "#ffe98a", "#ff9dbd"][Math.floor(Math.random() * 3)],
 });
-function burst() { if (!reduced) for (let i = 0; i < 200; i++) petals.push(petal(true)); }
+function fireworks() {
+  if (reduced) return;
+  for (let n = 0; n < 8; n++) setTimeout(() => {
+    const x = W * (0.12 + Math.random() * 0.76), y = H * (0.12 + Math.random() * 0.4);
+    const c = ["#ffe26b", "#fff6cf", "#ff9dbd", "#7fe3c4"][n % 4];
+    for (let i = 0; i < 44; i++) {
+      const a = (i / 44) * 2 * Math.PI, v = (i % 2 ? 5.5 : 3.4) * (0.9 + Math.random() * 0.2);
+      sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1, c });
+    }
+  }, n * 320);
+}
 if (!reduced) {
-  petals = Array.from({ length: 32 }, () => petal(false));
+  petals = Array.from({ length: 32 }, petal);
   const draw = () => {
     ctx.clearRect(0, 0, W, H);
-    petals = petals.filter((p) => {
+    for (const p of petals) {
       p.y += p.v; p.x += Math.sin(p.s += 0.02) * 0.8;
-      if (p.y > H + 10) { if (p.extra) return false; p.y = -10; p.x = Math.random() * W; }
+      if (p.y > H + 10) { p.y = -10; p.x = Math.random() * W; }
       ctx.fillStyle = p.c;
       ctx.beginPath(); ctx.ellipse(p.x, p.y, p.r, p.r * 0.55, p.s, 0, 7); ctx.fill();
+    }
+    ctx.lineWidth = 2.5; ctx.lineCap = "round";
+    sparks = sparks.filter((k) => {
+      k.x += k.vx; k.y += k.vy; k.vx *= 0.965; k.vy = k.vy * 0.965 + 0.05; k.life -= 0.014;
+      if (k.life <= 0) return false;
+      ctx.globalAlpha = k.life; ctx.strokeStyle = k.c;
+      ctx.beginPath(); ctx.moveTo(k.x, k.y); ctx.lineTo(k.x - k.vx * 3, k.y - k.vy * 3); ctx.stroke();
       return true;
     });
+    ctx.globalAlpha = 1;
     requestAnimationFrame(draw);
   };
   draw();
