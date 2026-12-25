@@ -76,7 +76,7 @@ const say = (text = "") => { $("msg").textContent = text; };
 function showResult(color) {
   $("prize").textContent = COLORS[color].name;
   // Chọn theo mã: mỗi mã một lời, tải lại trang vẫn là lời đó.
-  $("wish").textContent = "Di Động Việt chúc bạn " + LOI_CHUC[Number(session.code) % LOI_CHUC.length];
+  $("wish").textContent = loiChuc(session.code);
   $("swatch").style.background = COLORS[color].hex;
   for (const g of document.querySelectorAll("#wheel [data-color]")) g.classList.toggle("win", g.dataset.color === color);
   $("wheel").classList.add("done");
